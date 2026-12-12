@@ -392,7 +392,7 @@ details.why>summary{color:var(--fg);font-size:15px}
 .prohead .toast{display:block;margin-top:6px}
 @media (prefers-reduced-motion:reduce){.phone3d,.p3d-shadow,.floor{animation:none}.tilt{transform:none}}
 .upd{color:var(--fg);font-size:13.5px;border:1px solid var(--line2);border-left:3px solid var(--good);border-radius:10px;padding:10px 14px;background:var(--surface)}
-.upd b{color:var(--good)}
+.upd b{color:var(--good)}.fixbox{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;border:1px solid var(--line2);border-left:3px solid var(--accent);border-radius:10px;padding:12px 14px;background:var(--surface)}.fixbox p{margin:0;font-size:13.5px;color:var(--muted);flex:1 1 280px}.fixbox p b{color:var(--fg)}.fixbox.on{border-left-color:var(--good)}.srow .nm small.was{color:var(--good)}
 .foot{padding-block:20px 40px;font-size:12.5px;color:var(--dim);border-top:1px solid var(--line);margin-top:28px}
 #copyArea{position:absolute;left:-9999px;top:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
@@ -582,7 +582,7 @@ details.why>summary{color:var(--fg);font-size:15px}
   <section class="panel" id="p-sens" role="tabpanel" aria-labelledby="tab-sens">
     <p class="hint upd"><b>Updated for BGMI 4.7.</b> Enter these in BGMI under <b>Settings → Sensitivity</b>. Since the 4.7 update, Sensitivity is the 4th tab (after Controls, Key Settings and Display).</p>
     <div class="feel" id="feel"></div>
-    <div class="cards" id="sensCards"></div>
+    <div class="fixbox" id="fixBox"></div><div class="cards" id="sensCards"></div>
     <details class="why more"><summary>How it's calculated</summary><div class="factors" id="factors"></div>
       <p class="note">In BGMI a swipe turns the camera by how much of the screen width you cover. A wider screen needs a higher value for the same thumb movement, so Sens Lab uses your screen's real width to give the same comfortable swipe on any phone. Each scope is set to about 0.88 ÷ its zoom, so every scope feels consistent. Gyro works by tilt, so it barely depends on screen size.</p>
       <p class="note">Checked against the official BGMI 4.7 patch notes (released 18 Nov 2026), and re-checked on 12 Dec 2026 with no newer patch out: the update doesn't change sensitivity settings, scope zoom or aim assist, so these values still apply. Its only recoil change is about 10% less horizontal recoil on the ASM Abakan.</p></details>
@@ -710,7 +710,7 @@ const CURVE = {
 // Gyro turns by tilt angle, which doesn't depend on screen size; heavier, wider devices get a small boost.
 const GYRO_REF = 240;
 const ROLE = {rusher:{tpp:1.04,fpp:1.04,red:1.08,x2:1.08,x3:1,x4:1,x6:0.92,x8:0.92},flex:{},support:{tpp:0.97,fpp:0.97,red:1,x2:1,x3:0.92,x4:0.92,x6:0.85,x8:0.85}};
-const MAX = {cam:400,ads:400,gyro:400,adsGyro:400};
+const MAX = {cam:400,ads:400,gyro:400,adsGyro:400};const SHAKE = {cam:0.97,ads:0.95,gyro:0.95,adsGyro:0.92}; // spray left-right shake fix: no scope to 4x
 const SECTIONS = [["cam","Camera","Swipe to look around (not firing)"],["ads","ADS","While firing / aiming down sights"],["gyro","Gyroscope","Tilt to look around"],["adsGyro","ADS Gyroscope","Tilt while firing"]];
 
 const OPTS = {
@@ -785,7 +785,7 @@ function compute(){
         if(F.gyroOK&&S.gyroMode==="scope") v*=0.9;
         if(F.gyroOK&&S.gyroMode==="always") v*=0.7/0.85; // wrists handle recoil: ADS scopes ≈30% lower overall
       }
-      v*=(t.mult[sec+"."+BAND[k]]||1);
+      v*=(t.mult[sec+"."+BAND[k]]||1); if(S.shakeFix&&BAND[k]!=="long") v*=SHAKE[sec];
       out[sec][k]=Math.max(1,Math.min(MAX[sec],Math.round(v)));
     }
   }
@@ -962,14 +962,14 @@ $("closeCard").onclick=()=>{$("cardModal").hidden=true; $("openCard").focus()};
 $("cardModal").addEventListener("click",e=>{if(e.target.id==="cardModal") $("closeCard").click()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("cardModal").hidden) $("closeCard").click()});
 function renderSens(){
-  const r=compute(), F=factors(), p=prevR;
+  const r=compute(), F=factors(), p=prevR; let base=null; if(S.shakeFix){S.shakeFix=false; base=compute(); S.shakeFix=true}
   let changed=0;
   // slider rows styled like the in-game settings: knob sits at value ÷ 400
-  const row=(label,v,max,offText,pv,dim)=>{
+  const row=(label,v,max,offText,pv,dim,was)=>{
     if(v==null) return `<li class="srow off"><span class="nm">${label}</span><span class="sl"></span><span class="vb">${offText||"off"}</span></li>`;
     const pos=Math.min(100,v/400*100), from=(pv!=null&&p)?pv:(p?v:0);
     const d=(pv!=null&&p)?v-pv:0; if(d) changed++;
-    return `<li class="srow${dim?" dim":""}"><span class="nm">${label}${dim?`<small>Always on only</small>`:""}</span><span class="sl"><i style="width:${pos}%"></i><b style="left:${pos}%"></b></span><span class="vb${d?" flash":""}" data-to="${v}" data-from="${from}">${from}%</span></li>`;
+    return `<li class="srow${dim?" dim":""}"><span class="nm">${label}${dim?`<small>Always on only</small>`:""}${was!=null&&was!==v?`<small class="was">was ${was}%</small>`:""}</span><span class="sl"><i style="width:${pos}%"></i><b style="left:${pos}%"></b></span><span class="vb${d?" flash":""}" data-to="${v}" data-from="${from}">${from}%</span></li>`;
   };
   const cards=[];
   cards.push(`<div class="card tilt"><h3>Free look <small>camera eye button</small></h3><ul class="srows">
@@ -981,12 +981,12 @@ function renderSens(){
       body=`<p class="note">${!S.device.gyro?"This device has no gyroscope, so leave gyro off.":"Gyroscope is off for your setup. Pick “Scope on” or “Always on” in the left panel to get these values."}</p>`;
     }else{
       const isG=sec==="gyro"||sec==="adsGyro", scopeOnly=isG&&S.gyroMode==="scope";
-      body=`<ul class="srows">${ROWS.map(([k,l])=>row(l,vals[k],MAX[sec],"off",p&&p[sec][k],scopeOnly&&(k==="tpp"||k==="fpp"))).join("")}</ul>`
+      body=`<ul class="srows">${ROWS.map(([k,l])=>row(l,vals[k],MAX[sec],"off",p&&p[sec][k],scopeOnly&&(k==="tpp"||k==="fpp"),base&&base[sec][k])).join("")}</ul>`
         +(scopeOnly?`<p class="note">You picked <b>Scope on</b>, so gyro only works while you're scoped. Set the no-scope values anyway; they only take effect if you switch to Always on.</p>`:"");
     }
     cards.push(`<div class="card tilt"><h3>${title} <small>${sub} · max ${MAX[sec]}%</small></h3>${body}</div>`);
   }
-  $("sensCards").innerHTML=cards.join("");
+  $("sensCards").innerHTML=cards.join(""); const fb=$("fixBox"); fb.className="fixbox"+(S.shakeFix?" on":""); fb.innerHTML=S.shakeFix?`<p><b>Spray fix is on.</b> Changed values below show what they were before. Lowered: Camera 3%, ADS 5%, Gyro 5%, ADS gyro 8% (no scope to 4x).</p><button class="btn" type="button" id="shakeBtn">Remove spray fix</button>`:`<p><b>Spray shaking left and right?</b> Tap the button to lower Camera 3%, ADS 5%, Gyro 5% and ADS gyro 8% for no scope to 4x. The new values show right here.</p><button class="btn primary" type="button" id="shakeBtn">Apply spray fix</button>`; $("shakeBtn").onclick=()=>{S.shakeFix=!S.shakeFix; save(); renderAll(); flash("toastSens",S.shakeFix?"Spray fix applied":"Spray fix removed")};
   countUp($("sensCards"));
   const fe=r.feel, pct=Math.min(100,fe.cm/fe.W*100);
   $("feel").innerHTML=`<div class="big">${fe.cm.toFixed(1)}<small> cm</small></div>
